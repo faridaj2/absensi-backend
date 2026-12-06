@@ -31,7 +31,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:superadmin')->group(function () {
         Route::get('instansi/kode-admin', [InstansiController::class, 'kodeAdmin']);
         Route::apiResource('instansi', InstansiController::class);
-        Route::apiResource('admin', AdminController::class)->except('show');
+        Route::apiResource('admin', AdminController::class)->except('show')->parameters(['admin' => 'user']);
         
         Route::get('arsip-laporan', [ArsipLaporanController::class, 'index']);
         Route::post('arsip-laporan', [ArsipLaporanController::class, 'store']);
