@@ -261,7 +261,9 @@ class LaporanController extends Controller
                 $guruEfektifNama = $p?->guruPengganti?->name ?? $a->guru?->name;
                 $sudahDiabsen = $realisasi->has($key);
 
-                $jpJadwalPerGuru[$guruEfektifId] = ($jpJadwalPerGuru[$guruEfektifId] ?? 0) + 1;
+                // Total JP dihitung untuk pemilik jadwal (tidak berkurang saat dibadal);
+                // realisasi JP dihitung untuk guru efektif (pengganti/badal bila ada).
+                $jpJadwalPerGuru[$a->guru_id] = ($jpJadwalPerGuru[$a->guru_id] ?? 0) + 1;
                 if ($sudahDiabsen) {
                     $jpRealisasiPerGuru[$guruEfektifId] = ($jpRealisasiPerGuru[$guruEfektifId] ?? 0) + 1;
                 }
