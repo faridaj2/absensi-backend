@@ -106,6 +106,9 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
+// API publik (API key) untuk sistem eksternal
+Route::get('/public/absensi-siswa', [\App\Http\Controllers\Api\PublicAbsensiSiswaController::class, 'index']);
+
 Route::get('/cron/check-alpa', function (\Illuminate\Http\Request $request) {
     if ($request->query('key') !== env('CRON_KEY', 'default-cron-key-123')) {
         return response()->json(['message' => 'Unauthorized'], 401);

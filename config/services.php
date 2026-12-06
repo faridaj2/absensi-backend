@@ -42,4 +42,8 @@ return [
         'api_key' => env('SISWA_API_KEY'),
     ],
 
+    'public_api' => [
+        'key' => env('API_ACCESS_KEY'),
+    ],
+
 ];

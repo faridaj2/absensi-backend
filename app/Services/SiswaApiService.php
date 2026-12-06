@@ -55,10 +55,7 @@ class SiswaApiService
             return 'Siswa '.$siswaId;
         }
 
-        $all = Cache::remember('siswa_api:all', now()->addMinutes(10), function () {
-            $res = $this->requestPublic('/api/public/siswa');
-            return is_array($res) ? $res : [];
-        });
+        $all = $this->semuaSiswaDariApi();
 
         $row = collect($all)->firstWhere('id', (int) $siswaId);
 
@@ -69,6 +66,39 @@ class SiswaApiService
         $nama = (string) ($row['nama_siswa'] ?? '');
 
         return $nama === '' ? null : \Illuminate\Support\Str::title(mb_strtolower($nama));
+    }
+
+    /**
+     * Cari data siswa berdasarkan NIS. Return ['id','nama','nis','kelas'] atau null.
+     */
+    public function cariSiswaByNis(string $nis): ?array
+    {
+        if ($nis === '') {
+            return null;
+        }
+
+        if ($this->isMock()) {
+            $row = collect($this->mockSiswa(''))->first(
+                fn ($r) => (string) ($r['nis'] ?? '') === $nis
+            );
+        } else {
+            $row = collect($this->semuaSiswaDariApi())->first(
+                fn ($r) => (string) data_get($r, 'nis') === $nis
+            );
+        }
+
+        if (! $row) {
+            return null;
+        }
+
+        $nama = (string) data_get($row, 'nama', data_get($row, 'nama_siswa', ''));
+
+        return [
+            'id' => (string) data_get($row, 'id'),
+            'nama' => $nama === '' ? null : \Illuminate\Support\Str::title(mb_strtolower($nama)),
+            'nis' => (string) data_get($row, 'nis'),
+            'kelas' => data_get($row, 'kelas') ?? data_get($row, 'formal') ?? data_get($row, 'diniyah'),
+        ];
     }
 
     /**
@@ -94,6 +124,14 @@ class SiswaApiService
                 'diniyah' => $res['diniyah'] ?? [],
                 'kamar' => $res['kamar'] ?? [],
             ];
+        });
+    }
+
+    private function semuaSiswaDariApi(): array
+    {
+        return Cache::remember('siswa_api:all', now()->addMinutes(10), function () {
+            $res = $this->requestPublic('/api/public/siswa');
+            return is_array($res) ? $res : [];
         });
     }
 
