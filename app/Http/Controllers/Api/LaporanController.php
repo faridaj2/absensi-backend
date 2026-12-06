@@ -236,8 +236,11 @@ class LaporanController extends Controller
             ->get()
             ->keyBy(fn ($p) => $p->guru_mapel_kelas_id.'|'.$p->tanggal);
 
+        // Realisasi hanya dihitung jika absensi siswa dicatat oleh guru/pengganti.
+        // Baris buatan cron check-alpa (dicatat_oleh null) berarti jam kosong.
         $realisasi = \App\Models\AbsensiSiswa::withoutGlobalScope('instansi')
             ->where('instansi_id', $instansiId)
+            ->whereNotNull('dicatat_oleh')
             ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
             ->get(['guru_mapel_kelas_id', 'tanggal'])
             ->groupBy(fn ($r) => $r->guru_mapel_kelas_id.'|'.(is_string($r->tanggal) ? $r->tanggal : $r->tanggal->toDateString()));
@@ -272,7 +275,7 @@ class LaporanController extends Controller
                     'jam_mulai' => $a->jam_mulai,
                     'jam_selesai' => $a->jam_selesai,
                     'jp' => 1,
-                    'keterangan' => $p ? 'Pengganti' : ($sudahDiabsen ? 'Realisasi' : 'Belum diabsen'),
+                    'keterangan' => ! $sudahDiabsen ? 'Belum diabsen' : ($p ? 'Pengganti' : 'Realisasi'),
                 ];
             }
             $cursor->addDay();
