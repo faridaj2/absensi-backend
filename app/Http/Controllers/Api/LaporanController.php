@@ -317,6 +317,10 @@ class LaporanController extends Controller
             $q->where('guru_id', $user->id);
         }
 
+        if ($user->isSuperadmin() && $request->filled('instansi_id')) {
+            $q->withoutGlobalScope('instansi')->where('instansi_id', $request->integer('instansi_id'));
+        }
+
         $assignments = $q->get();
 
         $kelas = $assignments->map(fn ($a) => [
