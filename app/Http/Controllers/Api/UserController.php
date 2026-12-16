@@ -65,7 +65,7 @@ class UserController extends Controller
         $actor = $request->user();
         $instansiId = $actor->isAdmin()
             ? $actor->instansi_id
-            : ($data['instansi_id'] ?? null);
+            : (($data['instansi_id'] ?? null) ?: $actor->instansi_id);
 
         if (! $instansiId) {
             return response()->json(['message' => 'Instansi tujuan wajib dipilih.'], 422);
@@ -120,15 +120,37 @@ class UserController extends Controller
         $this->authorize('delete', $user);
 
         $actor = $request->user();
-        if ($actor->isAdmin()) {
-            $instansiId = $actor->instansi_id;
+        $instansiId = $actor->instansi_id ? (int) $actor->instansi_id : null;
+
+        $keanggotaan = collect($user->instansis()->pluck('instansis.id')->all())
+            ->push($user->instansi_id)
+            ->filter()
+            ->unique(fn ($v) => (int) $v)
+            ->values()
+            ->all();
+
+        if (count($keanggotaan) > 1) {
+            // Akun multi-instansi: cukup lepas dari instansi aktif, jangan hapus akun.
+            if ($instansiId === null || ! in_array($instansiId, array_map('intval', $keanggotaan), true)) {
+                return response()->json([
+                    'message' => 'Akun ini terdaftar di beberapa instansi. Pilih instansi aktif yang ingin dilepas terlebih dahulu.',
+                ], 422);
+            }
+
             $user->instansis()->detach($instansiId);
 
-            $remainingIds = $user->instansis()->pluck('instansis.id')->all();
-            if (! empty($remainingIds)) {
-                if ((int) $user->instansi_id === (int) $instansiId) {
-                    $user->update(['instansi_id' => $remainingIds[0]]);
+            $sisa = collect($user->instansis()->pluck('instansis.id')->all())
+                ->push((int) $user->instansi_id === $instansiId ? null : $user->instansi_id)
+                ->filter()
+                ->unique(fn ($v) => (int) $v)
+                ->values()
+                ->all();
+
+            if (! empty($sisa)) {
+                if ((int) $user->instansi_id === $instansiId) {
+                    $user->update(['instansi_id' => $sisa[0]]);
                 }
+
                 return response()->json(['message' => 'Akun dilepas dari instansi ini (masih terdaftar di instansi lain).']);
             }
         }
