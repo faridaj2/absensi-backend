@@ -11,13 +11,18 @@ trait BelongsToInstansi
     protected static function bootBelongsToInstansi()
     {
         static::addGlobalScope('instansi', function (Builder $builder) {
-            if (auth()->check() && auth()->user()->role !== 'superadmin') {
-                $builder->where($builder->getQuery()->from . '.instansi_id', auth()->user()->instansi_id);
+            if (auth()->check()) {
+                $user = auth()->user();
+                // Superadmin tanpa instansi aktif melihat semua instansi;
+                // selain itu (termasuk superadmin dengan instansi aktif) difilter per instansi.
+                if ($user->role !== 'superadmin' || $user->instansi_id) {
+                    $builder->where($builder->getQuery()->from . '.instansi_id', $user->instansi_id);
+                }
             }
         });
 
         static::creating(function ($model) {
-            if (auth()->check() && auth()->user()->role !== 'superadmin' && empty($model->instansi_id)) {
+            if (auth()->check() && empty($model->instansi_id)) {
                 $model->instansi_id = auth()->user()->instansi_id;
             }
         });

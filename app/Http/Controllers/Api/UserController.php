@@ -20,8 +20,9 @@ class UserController extends Controller
             ->whereIn('role', [User::ROLE_GURU, User::ROLE_PEGAWAI])
             ->with(['instansi', 'instansis']);
 
-        if ($request->user()->isAdmin()) {
-            $instansiId = $request->user()->instansi_id;
+        $aktor = $request->user();
+        $instansiId = $aktor->instansi_id;
+        if ($instansiId && ($aktor->isAdmin() || $aktor->isSuperadmin())) {
             $query->where(function ($q) use ($instansiId) {
                 $q->where('instansi_id', $instansiId)
                   ->orWhereHas('instansis', fn ($sq) => $sq->where('instansis.id', $instansiId));

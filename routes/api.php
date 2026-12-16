@@ -39,8 +39,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('arsip-laporan/{periode}', [ArsipLaporanController::class, 'destroy']);
     });
 
-    // Admin: master data per instansi
-    Route::middleware('role:admin')->group(function () {
+    // Admin: master data per instansi (superadmin dengan instansi aktif juga boleh)
+    Route::middleware('role:admin,superadmin')->group(function () {
         Route::apiResource('jadwal', JadwalController::class)->except('show');
         Route::apiResource('jam-istirahat', JamIstirahatController::class)->except('show')->parameters(['jam-istirahat' => 'jamIstirahat']);
         Route::apiResource('mapel', MapelController::class)->except('show');
@@ -86,8 +86,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/absensi-siswa', [AbsensiSiswaController::class, 'store']);
     });
 
-    // Proxy data siswa (admin & guru)
-    Route::middleware('role:admin,guru')->group(function () {
+    // Proxy data siswa (admin, superadmin & guru)
+    Route::middleware('role:admin,guru,superadmin')->group(function () {
         Route::get('/siswa/kelas', [SiswaController::class, 'kelas']);
         Route::get('/siswa/kelas/{kelasId}', [SiswaController::class, 'siswa']);
     });

@@ -48,11 +48,22 @@ class AuthController extends Controller
     public function switchInstansi(Request $request)
     {
         $data = $request->validate([
-            'instansi_id' => ['required', 'integer', 'exists:instansis,id'],
+            'instansi_id' => ['nullable', 'integer', 'exists:instansis,id'],
         ]);
 
         $user = $request->user();
-        $instansiId = (int) $data['instansi_id'];
+        $instansiId = isset($data['instansi_id']) ? (int) $data['instansi_id'] : null;
+
+        if ($instansiId === null) {
+            // Kembali ke mode semua instansi — hanya superadmin.
+            if (! $user->isSuperadmin()) {
+                return response()->json(['message' => 'Anda tidak dapat mengosongkan instansi aktif.'], 403);
+            }
+
+            $user->update(['instansi_id' => null]);
+
+            return new UserResource($user->fresh()->load(['instansi', 'instansis']));
+        }
 
         if (! $user->isSuperadmin() && ! $user->belongsToInstansi($instansiId)) {
             return response()->json(['message' => 'Anda tidak terdaftar di instansi tersebut.'], 403);

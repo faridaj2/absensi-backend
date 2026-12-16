@@ -48,19 +48,21 @@ class PublicAbsensiSiswaController extends Controller
             return response()->json(['message' => 'Rentang maksimum 62 hari.'], 422);
         }
 
-        $query = AbsensiSiswa::query()
+        $query = fn ($id) => AbsensiSiswa::query()
             ->with(['instansi', 'assignment.mapel', 'dicatatOleh'])
-            ->where('siswa_id', $siswaId)
-            ->whereBetween('tanggal', [$dari->toDateString(), $sampai->toDateString()]);
-
-        if ($jenis !== null) {
-            $query->whereHas('instansi', fn ($q) => $q->where('jenis_kelas_siswa', $jenis));
-        }
-
-        $rows = $query
+            ->where('siswa_id', $id)
+            ->whereBetween('tanggal', [$dari->toDateString(), $sampai->toDateString()])
+            ->when($jenis !== null, fn ($q) => $q->whereHas('instansi', fn ($q2) => $q2->where('jenis_kelas_siswa', $jenis)))
             ->orderBy('tanggal')
-            ->orderBy('jam_ke')
-            ->get();
+            ->orderBy('jam_ke');
+
+        $rows = $query($siswaId)->get();
+
+        // Fallback: sebagian data lama menyimpan siswa_id = NIS.
+        if ($rows->isEmpty() && $siswaId !== $nis) {
+            $siswaId = $nis;
+            $rows = $query($nis)->get();
+        }
 
         $pertama = $rows->first();
 

@@ -98,8 +98,8 @@ class SiswaApiService
             'nama' => $nama === '' ? null : \Illuminate\Support\Str::title(mb_strtolower($nama)),
             'nis' => (string) data_get($row, 'nis'),
             'kelas' => data_get($row, 'kelas') ?? data_get($row, 'formal') ?? data_get($row, 'diniyah'),
-            'kelas_formal' => data_get($row, 'formal'),
-            'kelas_diniyah' => data_get($row, 'diniyah'),
+            'kelas_formal' => data_get($row, 'kelas_formal') ?? data_get($row, 'formal'),
+            'kelas_diniyah' => data_get($row, 'kelas_diniyah') ?? data_get($row, 'diniyah'),
         ];
     }
 
