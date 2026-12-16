@@ -16,10 +16,18 @@ class LaporanController extends Controller
 {
     public function pegawai(Request $request)
     {
-        $query = AbsensiPegawai::with('user')->orderBy('tanggal');
+        $query = AbsensiPegawai::with(['user.instansi', 'user.instansis'])->orderBy('tanggal');
 
         if ($request->user()->isSuperadmin() && $request->filled('instansi_id')) {
-            $query->withoutGlobalScope('instansi')->where('instansi_id', $request->integer('instansi_id'));
+            $instansiId = $request->integer('instansi_id');
+            $userIds = \App\Models\User::query()
+                ->where(function ($q) use ($instansiId) {
+                    $q->where('instansi_id', $instansiId)
+                      ->orWhereHas('instansis', fn ($q2) => $q2->where('instansis.id', $instansiId));
+                })
+                ->pluck('id');
+
+            $query->withoutGlobalScope('instansi')->whereIn('user_id', $userIds);
         }
 
         if ($request->filled('user_id')) {
