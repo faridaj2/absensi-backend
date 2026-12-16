@@ -35,11 +35,6 @@ class Instansi extends Model
         return $this->belongsToMany(User::class, 'instansi_user')->withTimestamps();
     }
 
-    public function members()
-    {
-        return $this->belongsToMany(User::class, 'instansi_user')->withTimestamps();
-    }
-
     public function jadwals(): HasMany
     {
         return $this->hasMany(Jadwal::class);
