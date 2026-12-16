@@ -16,6 +16,7 @@ class UserResource extends JsonResource
             'role' => $this->role,
             'instansi_id' => $this->instansi_id,
             'instansi' => new InstansiResource($this->whenLoaded('instansi')),
+            'instansis' => InstansiResource::collection($this->whenLoaded('instansis')),
         ];
     }
 }

@@ -26,7 +26,15 @@ class InstansiController extends Controller
                     'key' => $g['key'] ?? null,
                     'label' => $g['instansi'] ?? null,
                 ])
-                ->filter(fn ($g) => $g['key'] && $g['label'])
+                ->filter(function ($g) {
+                    if (! $g['key'] || ! $g['label']) {
+                        return false;
+                    }
+                    $key = mb_strtolower((string) $g['key']);
+                    $label = mb_strtolower((string) $g['label']);
+
+                    return ! str_contains($key, 'lulus') && ! str_contains($label, 'lulus');
+                })
                 ->values();
         };
 
@@ -48,6 +56,9 @@ class InstansiController extends Controller
         $this->authorize('create', Instansi::class);
 
         $data = $request->validated();
+        if (($data['jenis_kelas_siswa'] ?? Instansi::KELAS_FORMAL) === Instansi::KELAS_DINIYAH) {
+            $data['kode_admin'] = null;
+        }
 
         $instansi = Instansi::create(collect($data)->except(['latitude', 'longitude', 'radius_meter'])->all());
 
@@ -73,6 +84,9 @@ class InstansiController extends Controller
         $this->authorize('update', $instansi);
 
         $data = $request->validated();
+        if (($data['jenis_kelas_siswa'] ?? Instansi::KELAS_FORMAL) === Instansi::KELAS_DINIYAH) {
+            $data['kode_admin'] = null;
+        }
 
         $instansi->update(collect($data)->except(['latitude', 'longitude', 'radius_meter'])->all());
 

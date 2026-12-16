@@ -23,6 +23,7 @@ Route::post('/setup', [\App\Http\Controllers\Api\SetupController::class, 'setup'
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/switch-instansi', [AuthController::class, 'switchInstansi']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::put('/profile', [AuthController::class, 'updateProfile']);
     Route::put('/profile/password', [AuthController::class, 'updatePassword']);
@@ -52,6 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Admin & superadmin: kelola user guru/pegawai
     Route::middleware('role:admin,superadmin')->group(function () {
+        Route::post('users/attach', [UserController::class, 'attachExisting']);
         Route::apiResource('users', UserController::class)->except('show');
 
         // Manajemen Perangkat

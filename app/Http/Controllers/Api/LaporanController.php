@@ -104,7 +104,10 @@ class LaporanController extends Controller
 
         // Daftar guru
         $gurusQ = \App\Models\User::query()
-            ->where('instansi_id', $instansiId)
+            ->where(function ($q) use ($instansiId) {
+                $q->where('instansi_id', $instansiId)
+                  ->orWhereHas('instansis', fn ($q2) => $q2->where('instansis.id', $instansiId));
+            })
             ->where('role', \App\Models\User::ROLE_GURU);
         if ($guruId) {
             $gurusQ->where('id', $guruId);
@@ -112,9 +115,9 @@ class LaporanController extends Controller
         $gurus = $gurusQ->orderBy('name')->get(['id', 'name']);
         $guruIds = $gurus->pluck('id')->all();
 
-        // Absensi pegawai (masuk/pulang + keterangan manual)
+        // Absensi pegawai (masuk/pulang + keterangan manual) — lintas instansi di hari yang sama
+        // agar jika guru sudah absen masuk di instansi lain, tetap terbaca hadir di rekap
         $absenRows = AbsensiPegawai::withoutGlobalScope('instansi')
-            ->where('instansi_id', $instansiId)
             ->whereIn('user_id', $guruIds)
             ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
             ->get();

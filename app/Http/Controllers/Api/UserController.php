@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
@@ -17,10 +18,14 @@ class UserController extends Controller
 
         $query = User::query()
             ->whereIn('role', [User::ROLE_GURU, User::ROLE_PEGAWAI])
-            ->with('instansi');
+            ->with(['instansi', 'instansis']);
 
         if ($request->user()->isAdmin()) {
-            $query->where('instansi_id', $request->user()->instansi_id);
+            $instansiId = $request->user()->instansi_id;
+            $query->where(function ($q) use ($instansiId) {
+                $q->where('instansi_id', $instansiId)
+                  ->orWhereHas('instansis', fn ($sq) => $sq->where('instansis.id', $instansiId));
+            });
         }
 
         return UserResource::collection($query->orderBy('name')->get());
@@ -36,12 +41,54 @@ class UserController extends Controller
             : User::ROLE_GURU;
 
         if (isset($data['password'])) {
-            $data['password'] = \Illuminate\Support\Facades\Hash::make($data['password']);
+            $data['password'] = Hash::make($data['password']);
         }
 
         $user = User::create($data);
+        if ($user->instansi_id) {
+            $user->instansis()->syncWithoutDetaching([$user->instansi_id]);
+        }
 
-        return new UserResource($user->load('instansi'));
+        return new UserResource($user->load(['instansi', 'instansis']));
+    }
+
+    public function attachExisting(Request $request)
+    {
+        $this->authorize('create', User::class);
+
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'instansi_id' => ['nullable', 'exists:instansis,id'],
+        ]);
+
+        $actor = $request->user();
+        $instansiId = $actor->isAdmin()
+            ? $actor->instansi_id
+            : ($data['instansi_id'] ?? null);
+
+        if (! $instansiId) {
+            return response()->json(['message' => 'Instansi tujuan wajib dipilih.'], 422);
+        }
+
+        $target = User::where('email', $data['email'])->first();
+        if (! $target) {
+            return response()->json(['message' => 'Akun dengan email tersebut tidak ditemukan.'], 404);
+        }
+
+        if (! in_array($target->role, [User::ROLE_GURU, User::ROLE_PEGAWAI], true)) {
+            return response()->json(['message' => 'Hanya akun guru atau pegawai yang dapat ditautkan.'], 422);
+        }
+
+        if ($target->belongsToInstansi((int) $instansiId)) {
+            return response()->json(['message' => 'Akun tersebut sudah terdaftar di instansi ini.'], 422);
+        }
+
+        $target->instansis()->syncWithoutDetaching([$instansiId]);
+        if (! $target->instansi_id) {
+            $target->update(['instansi_id' => $instansiId]);
+        }
+
+        return new UserResource($target->fresh()->load(['instansi', 'instansis']));
     }
 
     public function update(UpdateUserRequest $request, User $user)
@@ -50,17 +97,40 @@ class UserController extends Controller
 
         $data = $request->validated();
         if (isset($data['password'])) {
-            $data['password'] = \Illuminate\Support\Facades\Hash::make($data['password']);
+            $data['password'] = Hash::make($data['password']);
+        }
+
+        // Jika admin instansi mengedit user yang instansi aktifnya sedang di instansi lain,
+        // jangan timpa instansi_id aktifnya secara tidak sengaja.
+        if ($request->user()->isAdmin()) {
+            unset($data['instansi_id']);
         }
 
         $user->update($data);
+        if ($user->instansi_id) {
+            $user->instansis()->syncWithoutDetaching([$user->instansi_id]);
+        }
 
-        return new UserResource($user->load('instansi'));
+        return new UserResource($user->load(['instansi', 'instansis']));
     }
 
     public function destroy(Request $request, User $user)
     {
         $this->authorize('delete', $user);
+
+        $actor = $request->user();
+        if ($actor->isAdmin()) {
+            $instansiId = $actor->instansi_id;
+            $user->instansis()->detach($instansiId);
+
+            $remainingIds = $user->instansis()->pluck('instansis.id')->all();
+            if (! empty($remainingIds)) {
+                if ((int) $user->instansi_id === (int) $instansiId) {
+                    $user->update(['instansi_id' => $remainingIds[0]]);
+                }
+                return response()->json(['message' => 'Akun dilepas dari instansi ini (masih terdaftar di instansi lain).']);
+            }
+        }
 
         $user->delete();
 

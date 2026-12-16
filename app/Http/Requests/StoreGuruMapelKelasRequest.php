@@ -45,7 +45,7 @@ class StoreGuruMapelKelasRequest extends FormRequest
                 return;
             }
 
-            if ($guru && $user && $guru->instansi_id !== $user->instansi_id) {
+            if ($guru && $user && ! $guru->belongsToInstansi($user->instansi_id)) {
                 $validator->errors()->add('guru_id', 'Guru bukan bagian dari instansi Anda.');
                 return;
             }

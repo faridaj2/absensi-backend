@@ -29,14 +29,17 @@ class MonitorController extends Controller
 
         // ==== 1. Status absen guru & pegawai ====
         $users = User::query()
-            ->where('instansi_id', $instansiId)
+            ->where(function ($q) use ($instansiId) {
+                $q->where('instansi_id', $instansiId)
+                  ->orWhereHas('instansis', fn ($q2) => $q2->where('instansis.id', $instansiId));
+            })
             ->whereIn('role', [User::ROLE_GURU, User::ROLE_PEGAWAI])
             ->orderBy('role')
             ->orderBy('name')
             ->get(['id', 'name', 'role']);
 
         $absenRows = AbsensiPegawai::withoutGlobalScope('instansi')
-            ->where('instansi_id', $instansiId)
+            ->whereIn('user_id', $users->pluck('id'))
             ->where('tanggal', $tanggal)
             ->get();
 

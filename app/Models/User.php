@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -47,6 +48,28 @@ class User extends Authenticatable
     public function instansi()
     {
         return $this->belongsTo(Instansi::class);
+    }
+
+    public function instansis(): BelongsToMany
+    {
+        return $this->belongsToMany(Instansi::class, 'instansi_user')->withTimestamps();
+    }
+
+    public function belongsToInstansi(?int $instansiId): bool
+    {
+        if (! $instansiId) {
+            return false;
+        }
+
+        if ((int) $this->instansi_id === (int) $instansiId) {
+            return true;
+        }
+
+        if ($this->relationLoaded('instansis')) {
+            return $this->instansis->contains('id', (int) $instansiId);
+        }
+
+        return $this->instansis()->where('instansis.id', $instansiId)->exists();
     }
 
     public function isSuperadmin(): bool

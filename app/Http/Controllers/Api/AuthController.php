@@ -17,11 +17,14 @@ class AuthController extends Controller
         }
 
         $user = Auth::user();
+        if ($user && ! $user->isSuperadmin() && $user->instansi_id) {
+            $user->instansis()->syncWithoutDetaching([$user->instansi_id]);
+        }
         $token = $user->createToken('spa')->plainTextToken;
 
         return response()->json([
             'token' => $token,
-            'user' => new UserResource($user->load('instansi')),
+            'user' => new UserResource($user->load(['instansi', 'instansis'])),
         ]);
     }
 
@@ -34,7 +37,30 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
-        return new UserResource($request->user()->load('instansi'));
+        $user = $request->user();
+        if ($user && ! $user->isSuperadmin() && $user->instansi_id) {
+            $user->instansis()->syncWithoutDetaching([$user->instansi_id]);
+        }
+
+        return new UserResource($user->load(['instansi', 'instansis']));
+    }
+
+    public function switchInstansi(Request $request)
+    {
+        $data = $request->validate([
+            'instansi_id' => ['required', 'integer', 'exists:instansis,id'],
+        ]);
+
+        $user = $request->user();
+        $instansiId = (int) $data['instansi_id'];
+
+        if (! $user->isSuperadmin() && ! $user->belongsToInstansi($instansiId)) {
+            return response()->json(['message' => 'Anda tidak terdaftar di instansi tersebut.'], 403);
+        }
+
+        $user->update(['instansi_id' => $instansiId]);
+
+        return new UserResource($user->fresh()->load(['instansi', 'instansis']));
     }
 
     public function updateProfile(Request $request)
@@ -46,7 +72,7 @@ class AuthController extends Controller
 
         $request->user()->update($data);
 
-        return new UserResource($request->user()->fresh()->load('instansi'));
+        return new UserResource($request->user()->fresh()->load(['instansi', 'instansis']));
     }
 
     public function updatePassword(Request $request)

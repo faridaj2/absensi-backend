@@ -23,7 +23,7 @@ class UserPolicy
         }
 
         if ($user->isAdmin()) {
-            return $target->instansi_id === $user->instansi_id && ! $target->isSuperadmin();
+            return $target->belongsToInstansi($user->instansi_id) && ! $target->isSuperadmin();
         }
 
         return $user->id === $target->id;
@@ -36,7 +36,7 @@ class UserPolicy
         }
 
         return $user->isAdmin()
-            && $target->instansi_id === $user->instansi_id
+            && $target->belongsToInstansi($user->instansi_id)
             && ! $target->isSuperadmin()
             && $target->id !== $user->id;
     }

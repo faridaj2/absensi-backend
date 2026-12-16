@@ -25,6 +25,8 @@ class UpdateUserRequest extends FormRequest
             'password' => ['sometimes', 'string', 'min:8'],
             'role' => ['sometimes', Rule::in(User::ROLES)],
             'instansi_id' => ['sometimes', 'nullable', 'exists:instansis,id'],
+            'instansi_ids' => ['sometimes', 'nullable', 'array'],
+            'instansi_ids.*' => ['integer', 'exists:instansis,id'],
         ];
     }
 }

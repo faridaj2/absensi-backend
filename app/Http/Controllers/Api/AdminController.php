@@ -17,7 +17,7 @@ class AdminController extends Controller
 
         $users = User::query()
             ->whereIn('role', [User::ROLE_SUPERADMIN, User::ROLE_ADMIN])
-            ->with('instansi')
+            ->with(['instansi', 'instansis'])
             ->orderBy('role')
             ->orderBy('name')
             ->get();
@@ -30,8 +30,22 @@ class AdminController extends Controller
         $this->authorize('create', User::class);
 
         $data = $request->validated();
+        $instansiIds = collect($data['instansi_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+        unset($data['instansi_ids']);
+
         if ($data['role'] === User::ROLE_SUPERADMIN) {
             $data['instansi_id'] = null;
+            $instansiIds = collect();
+        } else {
+            if ($instansiIds->isNotEmpty() && empty($data['instansi_id'])) {
+                $data['instansi_id'] = $instansiIds->first();
+            } elseif (! empty($data['instansi_id']) && ! $instansiIds->contains((int) $data['instansi_id'])) {
+                $instansiIds->prepend((int) $data['instansi_id']);
+            }
         }
 
         if (isset($data['password'])) {
@@ -39,8 +53,11 @@ class AdminController extends Controller
         }
 
         $admin = User::create($data);
+        if ($instansiIds->isNotEmpty()) {
+            $admin->instansis()->sync($instansiIds->all());
+        }
 
-        return new UserResource($admin->load('instansi'));
+        return new UserResource($admin->load(['instansi', 'instansis']));
     }
 
     public function update(UpdateUserRequest $request, User $user)
@@ -48,8 +65,18 @@ class AdminController extends Controller
         $this->authorize('update', $user);
 
         $data = $request->validated();
+        $instansiIds = array_key_exists('instansi_ids', $data)
+            ? collect($data['instansi_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->unique()->values()
+            : null;
+        unset($data['instansi_ids']);
+
         if (isset($data['role']) && $data['role'] === User::ROLE_SUPERADMIN) {
             $data['instansi_id'] = null;
+            $instansiIds = collect();
+        } elseif ($instansiIds !== null) {
+            if ($instansiIds->isNotEmpty() && ! $instansiIds->contains((int) ($data['instansi_id'] ?? $user->instansi_id))) {
+                $data['instansi_id'] = $instansiIds->first();
+            }
         }
 
         if (isset($data['password'])) {
@@ -57,8 +84,13 @@ class AdminController extends Controller
         }
 
         $user->update($data);
+        if ($instansiIds !== null) {
+            $user->instansis()->sync($instansiIds->all());
+        } elseif ($user->instansi_id && ! $user->isSuperadmin()) {
+            $user->instansis()->syncWithoutDetaching([$user->instansi_id]);
+        }
 
-        return new UserResource($user->load('instansi'));
+        return new UserResource($user->fresh()->load(['instansi', 'instansis']));
     }
 
     public function destroy(Request $request, User $user)

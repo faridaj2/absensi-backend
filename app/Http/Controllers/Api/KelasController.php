@@ -51,54 +51,72 @@ class KelasController extends Controller
             return response()->json(['message' => 'Instansi tidak ditemukan.'], 422);
         }
 
-        if (! $instansi->kode_admin) {
-            return response()->json([
-                'message' => 'Kode admin belum diatur di instansi. Atur dulu di menu Instansi.',
-            ], 422);
-        }
-
         $master = $this->siswaApi->daftarKelasDariAdmin();
         $jenis = $instansi->jenis_kelas_siswa === Instansi::KELAS_DINIYAH ? 'diniyah' : 'formal';
-        $grup = collect($master[$jenis] ?? [])
-            ->firstWhere('key', $instansi->kode_admin);
+        $allGroups = collect($master[$jenis] ?? [])->filter(function ($g) {
+            $key = mb_strtolower((string) ($g['key'] ?? ''));
+            $label = mb_strtolower((string) ($g['instansi'] ?? ''));
 
-        if (! $grup) {
-            return response()->json([
-                'message' => "Grup '{$instansi->kode_admin}' tidak ditemukan di master {$jenis} admin.",
-            ], 422);
+            return ! str_contains($key, 'lulus') && ! str_contains($label, 'lulus');
+        });
+
+        // Diniyah terpadu: 1 akun mengakses seluruh kelas diniyah (tanpa kode_admin)
+        // Formal: per unit sesuai kode_admin
+        if ($instansi->jenis_kelas_siswa === Instansi::KELAS_DINIYAH && ! $instansi->kode_admin) {
+            $groups = $allGroups;
+        } else {
+            if (! $instansi->kode_admin) {
+                return response()->json([
+                    'message' => 'Kode admin belum diatur di instansi. Atur dulu di menu Instansi.',
+                ], 422);
+            }
+
+            $groups = $allGroups->where('key', $instansi->kode_admin);
+            if ($groups->isEmpty()) {
+                return response()->json([
+                    'message' => "Grup '{$instansi->kode_admin}' tidak ditemukan di master {$jenis} admin.",
+                ], 422);
+            }
         }
 
-        $items = collect($grup['kelas'] ?? []);
-
-        if ($items->isEmpty()) {
-            return response()->json(['message' => 'Tidak ada kelas untuk grup ini di admin.'], 200);
-        }
-
-        $created = 0;
-        $updated = 0;
-
-        DB::transaction(function () use ($items, $grup, &$created, &$updated) {
-            foreach ($items as $k) {
+        $entries = collect();
+        foreach ($groups as $grup) {
+            foreach ($grup['kelas'] ?? [] as $k) {
                 $kode = (string) ($k['key'] ?? '').(string) ($grup['key'] ?? '');
                 $label = trim((string) ($k['label'] ?? ''));
                 if ($kode === '' || $label === '') {
                     continue;
                 }
-                $nama = $label.' '.(string) ($grup['instansi'] ?? '');
+                if (str_contains(mb_strtolower($kode), 'lulus') || str_contains(mb_strtolower($label), 'lulus')) {
+                    continue;
+                }
+                $nama = trim($label.' '.(string) ($grup['instansi'] ?? ''));
+                $entries->push(['kode' => $kode, 'nama' => $nama]);
+            }
+        }
 
+        if ($entries->isEmpty()) {
+            return response()->json(['message' => 'Tidak ada kelas untuk disinkronkan dari admin.'], 200);
+        }
+
+        $created = 0;
+        $updated = 0;
+
+        DB::transaction(function () use ($entries, $instansi, &$created, &$updated) {
+            foreach ($entries as $entry) {
                 $kelas = Kelas::withoutGlobalScope('instansi')
-                    ->where('instansi_id', request()->user()->instansi_id)
-                    ->where('kode', $kode)
+                    ->where('instansi_id', $instansi->id)
+                    ->where('kode', $entry['kode'])
                     ->first();
 
                 if ($kelas) {
-                    $kelas->update(['nama' => $nama]);
+                    $kelas->update(['nama' => $entry['nama']]);
                     $updated++;
                 } else {
                     Kelas::create([
-                        'instansi_id' => request()->user()->instansi_id,
-                        'nama' => $nama,
-                        'kode' => $kode,
+                        'instansi_id' => $instansi->id,
+                        'nama' => $entry['nama'],
+                        'kode' => $entry['kode'],
                     ]);
                     $created++;
                 }
