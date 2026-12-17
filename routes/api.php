@@ -37,6 +37,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('arsip-laporan', [ArsipLaporanController::class, 'index']);
         Route::post('arsip-laporan', [ArsipLaporanController::class, 'store']);
         Route::delete('arsip-laporan/{periode}', [ArsipLaporanController::class, 'destroy']);
+
+        // Izin / Sakit / Alpa manual — hanya superadmin
+        Route::post('/absensi/manual', [AbsensiPegawaiController::class, 'manual']);
     });
 
     // Admin: master data per instansi (superadmin dengan instansi aktif juga boleh)
@@ -47,7 +50,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('kelas/sync', [KelasController::class, 'sync']);
         Route::apiResource('kelas', KelasController::class)->except('show')->parameters(['kelas' => 'kelas']);
         Route::apiResource('guru-mapel-kelas', GuruMapelKelasController::class)->except('show')->parameters(['guru-mapel-kelas' => 'guruMapelKelas']);
-        Route::post('/absensi/manual', [AbsensiPegawaiController::class, 'manual']);
         Route::delete('/absensi/{id}', [AbsensiPegawaiController::class, 'destroy']);
     });
 

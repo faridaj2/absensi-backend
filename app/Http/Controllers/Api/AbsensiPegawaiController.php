@@ -157,6 +157,10 @@ class AbsensiPegawaiController extends Controller
         $data = $request->validated();
         $data['instansi_id'] = $request->user()->instansi_id;
 
+        if (! $data['instansi_id']) {
+            return response()->json(['message' => 'Pilih instansi aktif terlebih dahulu.'], 422);
+        }
+
         $absensi = AbsensiPegawai::updateOrCreate(
             [
                 'instansi_id' => $data['instansi_id'],
